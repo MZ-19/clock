@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omega Seamaster Clock</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center; font-family: Georgia, "Times New Roman", serif; }
+    .dial { position: relative; width: min(92vw, 92vh); aspect-ratio: 1 / 1; }
+    .face { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+    .hand {
+      position: absolute;
+      left: 50%;
+      top: 47.848%;
+      transform: translate(-50%, -50%);
+      height: auto;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+    }
+    .hour   { width: 51.675%; }
+    .minute { width: 75.279%; }
+    .second { width: 83.254%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7)); }
+    .date {
+      position: absolute; left: 83.493%; top: 47.448%;
+      width: 11.563%; height: 8.772%;
+      transform: translate(-50%, -50%);
+      display: flex; align-items: center; justify-content: center;
+      color: #d9977c; font-size: clamp(12px, 2.4vw, 30px);
+    }
+  </style>
+</head>
+<body>
+  <div class="dial">
+    <img class="face" src="dial.png" alt="Omega Seamaster dial">
+    <img class="hand hour" src="hour.png" alt="">
+    <img class="hand minute" src="minute.png" alt="">
+    <img class="hand second" src="second.png" alt="">
+    <div class="date" id="date"></div>
+  </div>
+  <script>
+    const hourEl = document.querySelector(".hour");
+    const minuteEl = document.querySelector(".minute");
+    const secondEl = document.querySelector(".second");
+    const dateEl = document.getElementById("date");
+
+    const clamp01 = x => Math.min(Math.max(x, 0), 1);
+    const outCubic = t => 1 - Math.pow(1 - t, 3);
+
+    // Stagger opening: hour, then minute, then second, one after another.
+    // Each hand starts at 12 o'clock and ends exactly on the real time.
+    const INTRO_MS = 3200;
+    const WINDOWS = { hour: [0, 0.5], minute: [0.25, 0.75], second: [0.5, 1] };
+    const introStart = performance.now();
+
+    function introAngle(live, t, hand) {
+      const [start, end] = WINDOWS[hand];
+      const p = clamp01((t - start) / (end - start));
+      return live - 360 * (1 - outCubic(p));
+    }
+
+    function liveAngles(now) {
+      const s = now.getSeconds() + now.getMilliseconds() / 1000;
+      const m = now.getMinutes() + s / 60;
+      const h = (now.getHours() % 12) + m / 60;
+      return { second: s * 6, minute: m * 6, hour: h * 30 };
+    }
+
+    function rotate(el, deg) {
+      el.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
+    }
+
+    function frame(ts) {
+      const now = new Date();
+      const live = liveAngles(now);
+      const t = clamp01((ts - introStart) / INTRO_MS);
+      rotate(secondEl, introAngle(live.second, t, "second"));
+      rotate(minuteEl, introAngle(live.minute, t, "minute"));
+      rotate(hourEl, introAngle(live.hour, t, "hour"));
+      dateEl.textContent = now.getDate();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
